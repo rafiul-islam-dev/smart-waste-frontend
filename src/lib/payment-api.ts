@@ -1,4 +1,3 @@
-
 import { authenticatedFetch } from "@/lib/authenticated-fetch";
 
 export interface PaymentHistoryItem {
@@ -35,6 +34,15 @@ export interface PaymentHistoryResponse {
   };
 }
 
+interface StripeCheckoutResponse {
+  success: boolean;
+  message?: string;
+  data: {
+    checkoutUrl: string;
+    sessionId: string;
+  };
+}
+
 export const paymentService = {
   getMyPaymentHistory: async (
     page = 1,
@@ -49,6 +57,27 @@ export const paymentService = {
     if (!response.ok) {
       throw new Error(
         result.message || "Unable to load payment history"
+      );
+    }
+
+    return result;
+  },
+
+  createStripeCheckout: async (
+    requestId: string
+  ): Promise<StripeCheckoutResponse> => {
+    const response = await authenticatedFetch(
+      `/api/payments/stripe/checkout/${requestId}`,
+      {
+        method: "POST",
+      }
+    );
+
+    const result = await response.json();
+
+    if (!response.ok) {
+      throw new Error(
+        result.message || "Unable to create Stripe checkout"
       );
     }
 

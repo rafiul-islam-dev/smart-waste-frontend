@@ -12,6 +12,8 @@ import {
   type CollectionRequestStatus,
 } from "@/lib/customer-api";
 
+import { paymentService } from "@/lib/payment-api";
+
 const TIMELINE_STEPS: CollectionRequestStatus[] = [
   "REQUESTED",
   "APPROVED",
@@ -51,7 +53,9 @@ function formatDate(value?: string) {
 }
 
 function formatCurrency(value?: number) {
-  if (value === undefined || value === null) return "Not available";
+  if (value === undefined || value === null) {
+    return "Not available";
+  }
 
   return `৳${value.toLocaleString("en-BD", {
     maximumFractionDigits: 2,
@@ -62,22 +66,14 @@ function formatStatus(status: string) {
   return status.replaceAll("_", " ");
 }
 
-function Timeline({
-  request,
-}: {
-  request: CollectionRequest;
-}) {
+function Timeline({ request }: { request: CollectionRequest }) {
   const isTerminal =
     request.status === "REJECTED" ||
     request.status === "CANCELLED";
 
   const currentIndex = TIMELINE_STEPS.indexOf(request.status);
 
-  const reachedIndex =
-    request.status === "REJECTED" ||
-    request.status === "CANCELLED"
-      ? 0
-      : currentIndex;
+  const reachedIndex = isTerminal ? 0 : currentIndex;
 
   return (
     <div className="mt-6 space-y-0">
@@ -126,6 +122,7 @@ function Timeline({
                 }`}
               >
                 {formatStatus(status)}
+
                 {current && (
                   <span className="ml-2 text-xs text-emerald-400">
                     Current
@@ -178,6 +175,33 @@ export default function RequestDetails({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
+  const [paymentLoading, setPaymentLoading] = useState(false);
+  const [paymentError, setPaymentError] = useState("");
+
+  const handleStripePayment = async () => {
+    try {
+      setPaymentLoading(true);
+      setPaymentError("");
+
+      const result =
+        await paymentService.createStripeCheckout(requestId);
+
+      if (!result.data?.checkoutUrl) {
+        throw new Error("Stripe checkout URL was not returned.");
+      }
+
+      window.location.assign(result.data.checkoutUrl);
+    } catch (err) {
+      setPaymentError(
+        err instanceof Error
+          ? err.message
+          : "Unable to start payment."
+      );
+
+      setPaymentLoading(false);
+    }
+  };
+
   useEffect(() => {
     let active = true;
 
@@ -207,7 +231,7 @@ export default function RequestDetails({
       }
     };
 
-    loadRequest();
+    void loadRequest();
 
     return () => {
       active = false;
@@ -230,6 +254,7 @@ export default function RequestDetails({
             <h1 className="text-xl font-bold text-emerald-400">
               Smart Waste
             </h1>
+
             <p className="text-xs text-slate-400">
               Request Details
             </p>
@@ -379,6 +404,7 @@ export default function RequestDetails({
                       <p className="text-xs text-slate-500">
                         Service Area
                       </p>
+
                       <p className="mt-2 text-sm text-slate-200">
                         {request.cityOrArea}
                       </p>
@@ -388,6 +414,7 @@ export default function RequestDetails({
                       <p className="text-xs text-slate-500">
                         Preferred Date
                       </p>
+
                       <p className="mt-2 text-sm text-slate-200">
                         {formatDate(request.preferredDate)}
                       </p>
@@ -397,6 +424,7 @@ export default function RequestDetails({
                       <p className="text-xs text-slate-500">
                         Preferred Time
                       </p>
+
                       <p className="mt-2 text-sm text-slate-200">
                         {request.preferredTimeSlot}
                       </p>
@@ -406,6 +434,7 @@ export default function RequestDetails({
                       <p className="text-xs text-slate-500">
                         Confirmed Pickup Date
                       </p>
+
                       <p className="mt-2 text-sm text-slate-200">
                         {request.confirmedPickupDate
                           ? formatDate(request.confirmedPickupDate)
@@ -417,6 +446,7 @@ export default function RequestDetails({
                       <p className="text-xs text-slate-500">
                         Pickup Address
                       </p>
+
                       <p className="mt-2 text-sm text-slate-200">
                         {request.pickupAddress}
                       </p>
@@ -427,6 +457,7 @@ export default function RequestDetails({
                         <p className="text-xs text-slate-500">
                           Confirmed Time Slot
                         </p>
+
                         <p className="mt-2 text-sm text-slate-200">
                           {request.confirmedTimeSlot}
                         </p>
@@ -438,6 +469,7 @@ export default function RequestDetails({
                         <p className="text-xs text-slate-500">
                           Additional Instructions
                         </p>
+
                         <p className="mt-2 text-sm text-slate-200">
                           {request.additionalInstructions}
                         </p>
@@ -505,6 +537,53 @@ export default function RequestDetails({
               {/* Sidebar */}
 
               <div className="space-y-6">
+                {/* Stripe Payment */}
+
+                {request.status === "AWAITING_PAYMENT" &&
+                  request.paymentStatus !== "PAID" && (
+                    <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-6">
+                      <h3 className="text-lg font-semibold text-emerald-400">
+                        Complete Your Payment
+                      </h3>
+
+                      <p className="mt-2 text-sm text-slate-300">
+                        Your waste collection has been completed.
+                        Please complete the payment to continue.
+                      </p>
+
+                      <p className="mt-4 text-sm text-slate-400">
+                        Amount to pay
+                      </p>
+
+                      <p className="mt-1 text-2xl font-bold text-white">
+                        {formatCurrency(request.finalTotalFee)}
+                      </p>
+
+                      {paymentError && (
+                        <p className="mt-3 rounded-lg bg-red-500/10 p-3 text-sm text-red-400">
+                          {paymentError}
+                        </p>
+                      )}
+
+                      <button
+                        type="button"
+                        onClick={handleStripePayment}
+                        disabled={paymentLoading}
+                        className="mt-5 w-full rounded-lg bg-emerald-500 px-4 py-3 font-semibold text-slate-950 transition hover:bg-emerald-400 disabled:cursor-not-allowed disabled:opacity-50"
+                      >
+                        {paymentLoading
+                          ? "Redirecting to Stripe..."
+                          : "Pay with Stripe"}
+                      </button>
+
+                      <p className="mt-3 text-center text-xs text-slate-400">
+                        Secure Stripe Test Mode Checkout
+                      </p>
+                    </div>
+                  )}
+
+                {/* Fee Summary */}
+
                 <div className="rounded-xl border border-slate-800 bg-slate-900 p-6">
                   <h3 className="text-lg font-semibold">
                     Fee Summary
@@ -515,6 +594,7 @@ export default function RequestDetails({
                       <span className="text-slate-400">
                         Estimated Fee
                       </span>
+
                       <span>
                         {formatCurrency(request.estimatedTotalFee)}
                       </span>
@@ -524,6 +604,7 @@ export default function RequestDetails({
                       <span className="text-slate-400">
                         Final Fee
                       </span>
+
                       <span className="font-semibold text-emerald-400">
                         {formatCurrency(request.finalTotalFee)}
                       </span>
@@ -540,6 +621,8 @@ export default function RequestDetails({
                     </div>
                   </div>
                 </div>
+
+                {/* Request Timeline */}
 
                 <div className="rounded-xl border border-slate-800 bg-slate-900 p-6">
                   <h3 className="text-lg font-semibold">
