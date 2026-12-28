@@ -1,6 +1,8 @@
 
 import { authenticatedFetch } from "@/lib/authenticated-fetch";
 
+const API_URL = process.env.NEXT_PUBLIC_API_URL;
+
 export interface ServiceArea {
   _id: string;
   name: string;
@@ -9,6 +11,24 @@ export interface ServiceArea {
   isActive: boolean;
   createdAt: string;
   updatedAt: string;
+}
+
+export interface ServiceAreaPayload {
+  name: string;
+  city: string;
+  description?: string;
+  isActive: boolean;
+}
+
+export interface ServiceAreaListResponse {
+  success: boolean;
+  data: ServiceArea[];
+  pagination: {
+    page: number;
+    limit: number;
+    total: number;
+    totalPages: number;
+  };
 }
 
 const parseResponse = async (response: Response) => {
@@ -23,10 +43,9 @@ const parseResponse = async (response: Response) => {
 
 export const serviceAreaService = {
   getPublicAreas: async (): Promise<ServiceArea[]> => {
-    const response = await fetch(
-      `${process.env.NEXT_PUBLIC_API_URL}/service-areas`,
-      { cache: "no-store" }
-    );
+    const response = await fetch(`${API_URL}/api/service-areas`, {
+      cache: "no-store",
+    });
 
     const result = await parseResponse(response);
     return result.data;
@@ -37,7 +56,7 @@ export const serviceAreaService = {
     limit?: number;
     search?: string;
     isActive?: boolean;
-  }) => {
+  }): Promise<ServiceAreaListResponse> => {
     const query = new URLSearchParams();
 
     Object.entries(params || {}).forEach(([key, value]) => {
@@ -47,19 +66,23 @@ export const serviceAreaService = {
     });
 
     const response = await authenticatedFetch(
-      `/service-areas/admin?${query.toString()}`
+      `/api/service-areas/admin?${query.toString()}`
     );
 
     return parseResponse(response);
   },
 
-  createArea: async (payload: {
-    name: string;
-    city: string;
-    description?: string;
-    isActive: boolean;
-  }) => {
-    const response = await authenticatedFetch("/service-areas/admin", {
+  getAdminAreaById: async (id: string): Promise<ServiceArea> => {
+    const response = await authenticatedFetch(
+      `/api/service-areas/admin/${id}`
+    );
+
+    const result = await parseResponse(response);
+    return result.data;
+  },
+
+  createArea: async (payload: ServiceAreaPayload) => {
+    const response = await authenticatedFetch("/api/service-areas/admin", {
       method: "POST",
       body: JSON.stringify(payload),
     });
@@ -67,9 +90,12 @@ export const serviceAreaService = {
     return parseResponse(response);
   },
 
-  updateArea: async (id: string, payload: Partial<ServiceArea>) => {
+  updateArea: async (
+    id: string,
+    payload: Partial<ServiceAreaPayload>
+  ) => {
     const response = await authenticatedFetch(
-      `/service-areas/admin/${id}`,
+      `/api/service-areas/admin/${id}`,
       {
         method: "PATCH",
         body: JSON.stringify(payload),
@@ -81,7 +107,7 @@ export const serviceAreaService = {
 
   updateStatus: async (id: string, isActive: boolean) => {
     const response = await authenticatedFetch(
-      `/service-areas/admin/${id}/status`,
+      `/api/service-areas/admin/${id}/status`,
       {
         method: "PATCH",
         body: JSON.stringify({ isActive }),
@@ -93,8 +119,10 @@ export const serviceAreaService = {
 
   deleteArea: async (id: string) => {
     const response = await authenticatedFetch(
-      `/service-areas/admin/${id}`,
-      { method: "DELETE" }
+      `/api/service-areas/admin/${id}`,
+      {
+        method: "DELETE",
+      }
     );
 
     return parseResponse(response);
