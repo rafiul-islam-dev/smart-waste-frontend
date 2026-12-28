@@ -10,6 +10,8 @@
   },
   "dependencies": {
     "@hookform/resolvers": "^7.0.27",
+    "axios": "^1.23.0",
+    "better-auth": "^1.7.32",
     "lucide-react": "^1.96.0",
     "motion": "^15.0.3",
     "next": "16.5.3",

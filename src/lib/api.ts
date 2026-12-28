@@ -1,20 +1,25 @@
-const API_URL = process.env.NEXT_PUBLIC_API_URL;
 
-export async function checkApiHealth() {
-  if (!API_URL) {
-    throw new Error("API URL is not configured");
+import axios from "axios";
+
+export const api = axios.create({
+  baseURL: process.env.NEXT_PUBLIC_API_URL,
+  withCredentials: true,
+  headers: {
+    "Content-Type": "application/json",
+  },
+});
+
+export const checkApiHealth = async (): Promise<boolean> => {
+  try {
+    const response = await fetch(
+      `${process.env.NEXT_PUBLIC_API_URL}/health`,
+      {
+        cache: "no-store",
+      }
+    );
+
+    return response.ok;
+  } catch {
+    return false;
   }
-
-  const response = await fetch(
-    `${API_URL}/api/health`,
-    {
-      cache: "no-store",
-    }
-  );
-
-  if (!response.ok) {
-    throw new Error("Backend API is unavailable");
-  }
-
-  return response.json();
-}
+};
