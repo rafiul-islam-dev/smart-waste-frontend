@@ -42,3 +42,47 @@ export const getOperators = async (
 
   return result;
 };
+
+
+export interface AdminDashboardStats {
+  overview: {
+    totalCustomers: number;
+    totalOperators: number;
+    totalRequests: number;
+    totalRevenue: number;
+    successfulPayments: number;
+    pendingRequests: number;
+    completedRequests: number;
+  };
+  requestStatusCounts: {
+    status: string;
+    count: number;
+  }[];
+  recentRequests: {
+    _id: string;
+    requestNumber: string;
+    customerId: string;
+    cityOrArea: string;
+    status: string;
+    paymentStatus: string;
+    estimatedTotalFee: number;
+    finalTotalFee?: number;
+    createdAt: string;
+  }[];
+}
+
+export const getAdminDashboardStats = async (): Promise<AdminDashboardStats> => {
+  const response = await authenticatedFetch(
+    "/api/admin/dashboard/stats"
+  );
+
+  const result = await response.json();
+
+  if (!response.ok) {
+    throw new Error(
+      result.message || "Unable to retrieve dashboard statistics"
+    );
+  }
+
+  return result.data;
+};
